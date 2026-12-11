@@ -58,6 +58,14 @@ data.quartile(0.25); // Returns 25% quartile
 
 data.median(); // Returns the median
 
+data.medianStandardError(); // Delete-one (jackknife) standard error of the median
+
+data.medianInfluences(); // Per-observation influence on the median, in input order
+
+data.medianLeaveOneOut(); // Median after deleting each observation in turn
+
+data.medianJackknife(); // { median, standardError, influences, leaveOneOutMedians, ... }
+
 data.variance(); // Returns the variance
 
 data.sd(); // Returns the standard deviation
@@ -65,6 +73,57 @@ data.sd(); // Returns the standard deviation
 data.max(); // Returns the maximum value
 data.min(); // Returns the minimum value
 ```
+
+### Median leave-one-out standard error and influence
+
+Besides `median()`, the library can quantify how much each raw observation
+contributes to the median. For every input position `i` it computes the median
+of the data with exactly that one observation removed, using the same median
+definition as `median()` (middle order statistic for odd `n`, mean of the
+two middle order statistics for even `n`).
+
+```javascript
+var data = summary([2, 1, 3]);
+
+data.median();                  // 2
+
+// Median after deleting the observation at each input position:
+// delete 2 -> [1, 3] -> 2, delete 1 -> [2, 3] -> 2.5, delete 3 -> [2, 1] -> 1.5
+data.medianLeaveOneOut();       // [2, 2.5, 1.5]
+
+// Influence of each observation, aligned with the original input positions:
+// influences[i] === median() - median(data without observation i)
+data.medianInfluences();        // [0, -0.5, 0.5]
+
+// Classical delete-one jackknife standard error:
+// sqrt((n - 1) / n * sum_i (median(-i) - mean(median(-j)))^2)
+data.medianStandardError();     // 0.5773502691896258 (sqrt(1/3))
+
+// Everything in one object, with several common key/method aliases:
+data.medianJackknife();
+// {
+//   median: 2,
+//   standardError: 0.5773502691896258,
+//   se: 0.5773502691896258,
+//   influences: [0, -0.5, 0.5],
+//   leaveOneOutMedians: [2, 2.5, 1.5]
+// }
+
+// Jackknife pseudo-values n * median - (n - 1) * median(-i):
+data.medianPseudoValues();
+```
+
+The results are identical to running a brute-force "delete one observation at
+a time and recompute the median" loop, but the leave-one-out medians are
+derived from the central order statistics after a single sort, so the
+standard error and all `n` influence quantities for 60000 observations are
+returned in well under one second. The original array is never modified or
+reordered; the influence array keeps the input position correspondence.
+
+Common aliases are provided for the same results: `medianSE()`,
+`standardError()`, `jackknifeStandardError()`, `leaveOneOutStandardError()`,
+`medianInfluence()` / `influences()` / `influence(i)`,
+`leaveOneOutMedians()` / `looMedians()`, and `jackknife()`.
 
 ## License
 
