@@ -66,6 +66,28 @@ data.max(); // Returns the maximum value
 data.min(); // Returns the minimum value
 ```
 
+## Numerical behaviour
+
+`sum`, `mean`, `variance` and `sd` are computed with exact floating point
+arithmetic (every finite double is an integer multiple of the smallest
+subnormal, so the moments are summed as `BigInt`). This keeps each statistic
+accurate when the readings span the whole double range:
+
+* A sum that is representable stays finite even when intermediate partial sums
+  would overflow, and a sum that cancels exactly returns `0`.
+* The mean is the correctly rounded sum divided by the sample size, so it is
+  finite and exact to the same degree.
+* Sample variance `(N * Σx² − (Σx)²) / (N * (N − 1))` and its square root are
+  rounded once, directly to a double. When the variance underflows to zero the
+  standard deviation is still returned from the exact squared deviations, and
+  when the variance overflows the limit is `Infinity` rather than `NaN`.
+* Non-zero results are accurate to well within a relative error of `1e-9`.
+
+The exact intermediate values are a few `BigInt` accumulators, not a copy of
+the data, so peak extra memory stays well below 64 MiB for 40 000 readings.
+The input array (plain or typed) is never copied over or reordered, and all
+existing call signatures and the empty/single-sample conventions are unchanged.
+
 ## License
 
 **The software is license under "MIT"**
