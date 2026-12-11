@@ -66,6 +66,61 @@ data.max(); // Returns the maximum value
 data.min(); // Returns the minimum value
 ```
 
+## Grouped variance
+
+When readings are collected in batches that each keep a grouped summary — and
+the same group can reappear in several batches — a plain `Summary` cannot tell
+within-group fluctuation apart from between-group shifts. `summary.grouped()`
+builds a mergeable grouped summary that keeps that split.
+
+```javascript
+var batch = summary.grouped(['a', 'b', 'a', 'b'], [1, 10, 3, 14]);
+
+batch.size();                   // 4 readings
+batch.groupCount();             // 2 groups
+batch.mean();                   // grand mean
+batch.withinSumOfSquares();     // variation inside groups
+batch.betweenSumOfSquares();    // shift between group means
+batch.totalSumOfSquares();      // within + between
+batch.withinVariance();         // within / (N - 1)
+batch.betweenVariance();        // between / (N - 1)
+batch.totalVariance();          // equal to summary(all readings).variance()
+```
+
+The within and between contributions add up to the total variation of all the
+readings, up to floating-point rounding (well below a relative error of 1e-9):
+
+```javascript
+batch.withinSumOfSquares() + batch.betweenSumOfSquares()
+  ≈ batch.totalSumOfSquares();
+batch.withinVariance() + batch.betweenVariance()
+  ≈ batch.totalVariance();
+```
+
+Build a summary from an iterable of `[group, value]` pairs, from parallel
+`groups` / `values` arrays, or one reading at a time. Batches can be merged in
+any order and split into any number of pieces without changing the statistics.
+Only one `(count, mean, summed squared deviation)` triple is kept per group, so
+the stored state never grows with the number of readings already processed.
+
+```javascript
+var a = summary.grouped(['x', 'y'], [1, 2]);
+var b = summary.grouped([['x', 10], ['y', 20]]);
+
+a.add('x', 100);  // one reading at a time
+a.merge(b);       // fold another batch in
+
+// Persist and reload a batch; the payload scales with the group count only.
+var copy = summary.groupedFromJSON(a.toJSON());
+```
+
+`withinGroupVariance()` / `betweenGroupVariance()` are aliases for
+`withinVariance()` / `betweenVariance()`, and `decomposition()` returns all of
+these values in a single object. Per-group figures are available through
+`groups()` (all groups) and `group(id)` (one group). The grouped summary uses
+double-double arithmetic internally, so a shared offset across the readings
+does not erode the within/between split.
+
 ## License
 
 **The software is license under "MIT"**
